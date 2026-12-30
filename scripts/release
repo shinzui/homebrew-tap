@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Publish a tool's release archive as a GitHub release of this repository.
+# This is public and permanent: a published release is never replaced.
+# Usage: scripts/release <tool>
+set -euo pipefail
+
+tool=${1:?usage: scripts/release <tool>}
+cd "$(dirname "$0")/.."
+repo=shinzui/homebrew-tap
+cask=Casks/$tool.rb
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+fail() {
+  echo "release stopped: $*" >&2
+  exit 1
+}
+
+[ -f "$cask" ] || fail "$cask does not exist"
+[ -z "$(git status --porcelain)" ] || fail "the working tree has uncommitted changes"
+
+nix build ".#$tool-tarball" --out-link "$work/tarball"
+archive=$(basename "$work"/tarball/*.tar.gz)
+version=${archive#"$tool-"}
+version=${version%-darwin-arm64.tar.gz}
+checksum=$(shasum -a 256 "$work/tarball/$archive" | cut -d' ' -f1)
+tag=$tool-v$version
+
+if git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null; then
+  fail "tag $tag already exists here"
+fi
+remote_tag=$(git ls-remote --tags origin "refs/tags/$tag") || fail "could not read the tags of origin"
+[ -z "$remote_tag" ] || fail "tag $tag already exists on origin"
+
+sed -e "s|^  version \".*\"$|  version \"$version\"|" \
+  -e "s|^  sha256 \".*\"$|  sha256 \"$checksum\"|" "$cask" >"$work/cask.rb"
+if ! cmp -s "$work/cask.rb" "$cask"; then
+  cp "$work/cask.rb" "$cask"
+  fail "$cask did not match the build and has been updated; rehearse, commit and run again"
+fi
+
+# The tag goes first, so that it names the commit with this cask and lock file.
+# The branch is pushed by hand afterwards, when the archive can be downloaded.
+git tag --annotate "$tag" --message "$tool $version"
+git push origin "refs/tags/$tag"
+gh release create "$tag" "$work/tarball/$archive" --repo "$repo" --verify-tag \
+  --title "$tool $version" \
+  --notes "$tool $version for macOS on Apple Silicon. Install with \`brew install --cask shinzui/tap/$tool\`."
+
+curl --fail --silent --show-error --location --retry 5 --retry-all-errors --output "$work/published" \
+  "https://github.com/$repo/releases/download/$tag/$archive"
+published=$(shasum -a 256 "$work/published" | cut -d' ' -f1)
+[ "$published" = "$checksum" ] || fail "the published archive has checksum $published, expected $checksum"
+
+echo "released $tag"
+echo "now push the branch: git push origin HEAD"

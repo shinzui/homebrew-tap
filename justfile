@@ -18,5 +18,9 @@ rehearse tool:
 # Check the flake, the scripts and the casks
 check:
   nix flake check
-  nix develop --command shellcheck scripts/rehearse scripts/rehearsal-brew
+  nix develop --command shellcheck scripts/rehearse scripts/rehearsal-brew scripts/release
   scripts/rehearsal-brew style Casks
+
+# Publish a tool's archive as a GitHub release (public and permanent)
+release tool:
+  scripts/release {{tool}}
