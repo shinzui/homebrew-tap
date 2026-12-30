@@ -1,2 +1,2 @@
-{ `git.repoName` = "shinzui-homebrew-tap"
+{ `git.repoName` = "homebrew-tap"
 }
