@@ -15,6 +15,10 @@ let
         inherit name package;
         inherit (tool) pkgs executable license;
         inherit (tool.package) version;
+        notices = import ./notices.nix {
+          inherit name;
+          inherit (tool) pkgs package staticLibraries;
+        };
       }) dist tarball;
     })
     (import ./tools.nix { inherit inputs system; });

@@ -1,6 +1,6 @@
 cask "mori-lite" do
   version "9.0.0.0"
-  sha256 "f9925ded156120023b97a0cf2589cc55ff30f1f65a303d7b5deb0b23ff7ea05c"
+  sha256 "2ee009ddeffba198077275391c476fe1fec206c86b75432830a589e8a17df99e"
 
   url "https://github.com/shinzui/homebrew-tap/releases/download/mori-lite-v#{version}/mori-lite-#{version}-darwin-arm64.tar.gz"
   name "Mori Lite"
