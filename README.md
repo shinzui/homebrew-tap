@@ -11,7 +11,7 @@ mori-lite --version
 
 | Tool | Description |
 | --- | --- |
-| `mori-lite` | Read-only client for a shared Mori registry |
+| [`mori-lite`](docs/mori-lite.md) | Read-only client for a shared Mori registry |
 
 The tools need nothing else installed to start. `mori-lite` uses `git` to clone projects.
 
