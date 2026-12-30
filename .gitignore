@@ -3,3 +3,7 @@
 .seihou/manifest.json.tmp
 .codex/
 CLAUDE.local.md
+result
+result-*
+dist/
+release.env
