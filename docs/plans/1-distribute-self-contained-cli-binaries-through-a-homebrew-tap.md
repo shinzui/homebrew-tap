@@ -53,18 +53,17 @@ The scope is macOS on Apple Silicon. Linux is out of scope. Code signing is stag
 ## Progress
 
 - [x] Milestone 1 (2026-12-30): `nix build .#mori-lite` in this repository produces a `mori-lite` executable whose `otool -L` output lists only paths under `/usr/lib/` and `/System/Library/`, and which prints its version. Evidence: `otool -L` lists five system libraries, `--version` prints `mori-lite 9.0.0.0`, and `nix flake check` passes. With `s.zlib` removed in a scratch copy the build fails and names the store's `libz.dylib`.
-- [x] Milestone 2 (2026-12-30): `nix build .#mori-lite-tarball` produces a reproducible `mori-lite-<version>-darwin-arm64.tar.gz` holding the executable, three shell-completion scripts and the license, and the unpacked executable runs with all access to `/nix` denied. Evidence: the archive has the eight expected entries, `--rebuild` succeeds, and `codesign --verify` and the run without `/nix` pass. Its SHA-256 is `f9925ded156120023b97a0cf2589cc55ff30f1f65a303d7b5deb0b23ff7ea05c`.
+- [x] Milestone 2 (2026-12-30): `nix build .#mori-lite-tarball` produces a reproducible `mori-lite-<version>-darwin-arm64.tar.gz` holding the executable, three shell-completion scripts, the license and the third-party licenses, and the unpacked executable runs with all access to `/nix` denied. Evidence, repeated after the license notices were added: the archive has the nine expected entries, `--rebuild` succeeds, and `codesign --verify` and the run without `/nix` pass. Its SHA-256 is `2ee009ddeffba198077275391c476fe1fec206c86b75432830a589e8a17df99e`. The executable inside is the one accepted before the notices were added, SHA-256 `da76ad4294f52e140bde7130706af66d63fbb6bebc36420366ff250545881c63`.
 - [x] Milestone 3 (2026-12-30): `Casks/mori-lite.rb` installs, runs and uninstalls through an isolated Homebrew (`just rehearse mori-lite`), and `brew style` and `brew audit` report nothing. Evidence: `just rehearse mori-lite` ends with `rehearsal passed`, and `just check` passes. The installed Homebrew's taps and developer mode were unchanged. A rehearsal with a deliberately wrong checksum fails and leaves no tap, cask or server behind.
 - [ ] Milestone 4 (needs the owner's go-ahead): the GitHub repository is renamed `homebrew-tap` and public, release `mori-lite-v<version>` carries the tarball, and `brew install --cask shinzui/tap/mori-lite` works from GitHub.
 - [ ] Milestone 5 (publishing needs the owner's go-ahead): `hanmoto` is distributed the same way, and `brew install --cask shinzui/tap/hanmoto` works from GitHub.
 - [ ] Milestone 6 (blocked until the owner enrolls in the Apple Developer Program): releases are signed with a Developer ID and notarized, and the casks no longer remove the quarantine attribute.
 
-Milestones 1 to 3 are committed locally and not pushed. Milestone 4 is next and waits for the owner's go-ahead. Its remaining work is `scripts/release` with a `release` recipe in the `justfile`, `README.md`, and the publication itself.
+Everything for Milestone 4 that can be done in private is ready and committed locally: `scripts/release`, `README.md`, and the review of what becomes public. On 2026-12-30 gitleaks found nothing in the Git history, and a search found no local paths or internal host names. `scripts/release` was tested against a local Git remote with stand-ins for `gh` and `curl`: it refuses a dirty tree, an outdated cask and an existing tag, and it tags the released commit. The remaining work is the rename, the visibility change, the release, the push, and the install from GitHub.
 
-Open questions for the owner; both are explained in The GMP license question:
+The session working on the mori-lite release tested the executable on 2026-12-30 on the owner's Mac, which has Nix. Browser login worked and saved credentials in the Keychain. With `/nix` denied, `whoami`, `sync`, `search`, `show`, `bind` and resolving a `mori://` link worked. Session refresh, logout and a Mac without Nix are untested.
 
-- Before Milestone 4: should the archives also carry the license notices of the bundled libraries, GMP's included? Recommended: yes.
-- Before hanmoto is published in Milestone 5: does the choice of static GMP made for `mori-lite` apply to `hanmoto` too? Recommended: yes, because hanmoto's source is public.
+Open question for the owner, before hanmoto is published in Milestone 5: does the choice of static GMP made for `mori-lite` apply to `hanmoto` too? Recommended: yes, because hanmoto's source is public.
 
 
 ## Surprises & Discoveries
@@ -127,6 +126,10 @@ Open questions for the owner; both are explained in The GMP license question:
   Rationale: Owner's decision on 2026-12-30, relayed by the session working on the mori-lite release. The owner prefers a single file and accepts a small licensing risk: the mori source is private, so users cannot relink the program with their own GMP. The decision does not cover `hanmoto`.
   Date: 2026-12-30
 
+- Decision: Ship the licenses of everything linked into a tool in one file, `THIRD-PARTY-LICENSES`, generated from the sources the tool was built from.
+  Rationale: Owner's decision on 2026-12-30, relayed by the session working on the mori-lite release. Generating the file keeps it correct when dependencies change, and the build fails if a component has no license text. For `mori-lite` it covers four C libraries, the compiler's libraries and 137 Haskell packages. The list can include a package that ended up unused, which is harmless.
+  Date: 2026-12-30
+
 
 ## Outcomes & Retrospective
 
@@ -183,13 +186,13 @@ The reasoning behind the guard is recorded in that project's `docs/adr/7-compose
 
 ### What was verified while writing this plan
 
-On 2026-12-30 the code shown in this plan for Milestones 1 to 3 was run in a scratch directory. `mori-lite` was built from tag `v9.0.0.0`, and `hanmoto` from commit `bbff67b` plus the export described in Milestone 5. hanmoto was read from a local checkout through `--override-input`; mori-lite was built both that way and from GitHub, with the same archive checksum, `f9925ded156120023b97a0cf2589cc55ff30f1f65a303d7b5deb0b23ff7ea05c`. An implementation that keeps the code and the input tag as shown should reproduce it. The results for both tools:
+On 2026-12-30 the code shown in this plan for Milestones 1 to 3 was run in a scratch directory. `mori-lite` was built from tag `v9.0.0.0`, and `hanmoto` from commit `bbff67b` plus the export described in Milestone 5. hanmoto was read from a local checkout through `--override-input`; mori-lite was built both that way and from GitHub, with the same archive checksum. The results for both tools:
 
 The executable loads only system libraries. For `mori-lite`, `otool -L` lists `libSystem`, `libobjc`, `CoreFoundation`, `LocalAuthentication` and `Security`. `codesign --verify` accepts the file.
 
 The unpacked executable prints its version while a macOS sandbox denies every read under `/nix`. An ordinary build of `mori-lite` fails under the same rule because it cannot load `libz`, so the check detects the problem it is meant to detect.
 
-The archive holds the eight expected entries and rebuilds to identical bytes. It is about 19 MB for `mori-lite` and 29 MB for `hanmoto`.
+The archive, at that time without third-party licenses, held eight entries and rebuilt to identical bytes. It is about 19 MB for `mori-lite` and 29 MB for `hanmoto`.
 
 The cask installs, links its executable and completions, and uninstalls in an isolated Homebrew 7.0.24. With the `postflight_steps` block the installed executable has no quarantine attribute; with the block removed, the attribute is present. The block is therefore both necessary and effective.
 
@@ -209,7 +212,7 @@ The owner decided on 2026-12-30 to link GMP statically into `mori-lite` and ship
 
 The alternative that was not chosen is recorded in case the decision is revisited: leave only GMP dynamic and ship `libgmp.10.dylib` in the archive under `lib/`, where a user can replace it. This was tried on 2026-12-30 with `mori-lite`: the reference was rewritten to `@executable_path/../lib/libgmp.10.dylib`, both files were signed again, and the executable ran through a symbolic link, as Homebrew installs it, with `/nix` denied. The end of Milestone 1 in Plan of Work describes the general procedure.
 
-License notices are still open. The other linked libraries (libffi, libiconv, zlib and, for hanmoto, OpenSSL and libpq) and the Haskell dependencies have permissive licenses that ask for their notices to accompany binaries, and the GMP licenses ask for their text to be included. The archives currently contain only the tool's own `LICENSE`. If the owner agrees to add notices, put them in one file, `THIRD-PARTY-LICENSES`, beside `LICENSE`, add it to `nix/dist.nix` and to the expected archive contents, and repeat Milestones 2 and 3, because the archive's checksum changes.
+The other linked libraries and the Haskell dependencies have permissive licenses that ask for their notices to accompany binaries, and the GMP licenses ask for their text to be included. The archive therefore carries `THIRD-PARTY-LICENSES` beside `LICENSE`; Milestone 2 describes how it is made.
 
 ### Homebrew facts this plan relies on
 
@@ -343,6 +346,10 @@ let
         inherit name package;
         inherit (tool) pkgs executable license;
         inherit (tool.package) version;
+        notices = import ./notices.nix {
+          inherit name;
+          inherit (tool) pkgs package staticLibraries;
+        };
       }) dist tarball;
     })
     (import ./tools.nix { inherit inputs system; });
@@ -373,12 +380,13 @@ At the end of this milestone, `nix build .#mori-lite-tarball` yields `result/mor
 `nix/dist.nix` builds the release tree, exposed as `packages.<tool>-dist`, and from it the archive, exposed as `packages.<tool>-tarball`. The archive uses fixed metadata so that it is reproducible:
 
 ```nix
-{ pkgs, name, executable, package, version, license }:
+{ pkgs, name, executable, package, version, license, notices }:
 rec {
   dist = pkgs.runCommand "${name}-dist-${version}" { } ''
     mkdir -p $out/bin $out/completions
     cp ${package}/bin/${executable} $out/bin/
     cp ${license} $out/LICENSE
+    cp ${notices} $out/THIRD-PARTY-LICENSES
     $out/bin/${executable} --bash-completion-script ${executable} > $out/completions/${executable}.bash
     $out/bin/${executable} --zsh-completion-script ${executable} > $out/completions/_${executable}
     $out/bin/${executable} --fish-completion-script ${executable} > $out/completions/${executable}.fish
@@ -390,6 +398,8 @@ rec {
   '';
 }
 ```
+
+`nix/notices.nix` and `nix/notices.py` build `THIRD-PARTY-LICENSES`. The first lists the components: the tool's `staticLibraries`, the compiler, and every Haskell package the tool depends on, directly or not, except packages from the tool's own repository, which its `LICENSE` covers. The second reads each component's source and prints its license files, or, for a component that has none (Apple's libiconv), the copyright comments in its C sources. It skips tests, documentation and other files that are never linked, and fails if a component has no license text.
 
 The `--mode` option matters: files in the Nix store are read-only, and the cask later needs to change an attribute on the unpacked executable. The version comes from the Haskell package's `version` attribute, which is the version in the tool's `.cabal` file.
 
@@ -457,7 +467,7 @@ The rehearsal is the early integration check for this plan: it exercises the who
 
 ### Milestone 4: publish mori-lite
 
-This milestone changes what the public can see: it renames a repository, makes it public, and publishes a binary built from a private repository. Do not start it without the owner's explicit confirmation in the current session, even if earlier milestones were authorized, and not before the owner has answered the question about license notices in Context and Orientation.
+This milestone changes what the public can see: it renames a repository, makes it public, and publishes a binary built from a private repository. Do not start it without the owner's explicit confirmation in the current session, even if earlier milestones were authorized.
 
 Before anything is made public, review what will be exposed: the whole Git history, this plan, `flake.lock` (which names the private mori repository and its revision), the cask, the scripts, and the text embedded in the executable. Confirm nothing in them is secret or internal.
 
@@ -562,6 +572,7 @@ nix build .#mori-lite-tarball --rebuild
 ```text
 ./
 ./LICENSE
+./THIRD-PARTY-LICENSES
 ./bin/
 ./bin/mori-lite
 ./completions/
@@ -679,7 +690,7 @@ The first command must list a "Developer ID Application" identity. During the re
 
 Milestone 1 is accepted when `otool -L result/bin/mori-lite` lists no path outside `/usr/lib/` and `/System/Library/`, `./result/bin/mori-lite --version` prints `mori-lite 9.0.0.0` and exits 0, and `nix flake check` passes. To see that the check has teeth, temporarily remove one library from `staticLibraries` in `nix/tools.nix`: the build must then fail in `postInstall` naming the store dylib that came back.
 
-Milestone 2 is accepted when the archive lists exactly the eight entries shown above, `nix build .#mori-lite-tarball --rebuild` succeeds, the unpacked executable passes `codesign --verify` and prints its version while the sandbox denies `/nix`, and each of the three completion files is non-empty. On Apple Silicon an executable with a broken signature is killed at launch, which is why the signature check is part of acceptance even before real signing.
+Milestone 2 is accepted when the archive lists exactly the nine entries shown above, `nix build .#mori-lite-tarball --rebuild` succeeds, the unpacked executable passes `codesign --verify` and prints its version while the sandbox denies `/nix`, and each of the three completion files is non-empty. On Apple Silicon an executable with a broken signature is killed at launch, which is why the signature check is part of acceptance even before real signing.
 
 Milestone 3 is accepted when `just rehearse mori-lite` exits 0 having checked all of the following in the isolated Homebrew: the cask installs from a download; `<prefix>/bin/mori-lite --version` prints the version, where `<prefix>` is the output of `scripts/rehearsal-brew --prefix`; `xattr` on the staged executable shows no `com.apple.quarantine`; the three completion links exist under the prefix; `audit --cask --strict` exits 0; and after uninstall, `<prefix>/bin/mori-lite` is gone. `scripts/rehearsal-brew style Casks` must report no offenses. The installed Homebrew must be unchanged: `brew developer state` and `brew tap` print the same before and after.
 
@@ -723,11 +734,11 @@ mkStaticDarwinExecutable :: {
 
 `nix/tools.nix` maps a tool name to those arguments plus `license`. The flake exposes, for each tool, `packages.aarch64-darwin.<tool>`, `<tool>-dist` and `<tool>-tarball`, and `checks.aarch64-darwin.<tool>-self-contained`.
 
-A release archive is named `<tool>-<version>-darwin-arm64.tar.gz` and contains `bin/<executable>`, `completions/<executable>.bash`, `completions/_<executable>`, `completions/<executable>.fish` and `LICENSE` at its top level, with no enclosing directory. It is published as an asset of the GitHub release tagged `<tool>-v<version>` in `shinzui/homebrew-tap`. The cask `Casks/<token>.rb` refers to exactly that URL.
+A release archive is named `<tool>-<version>-darwin-arm64.tar.gz` and contains `bin/<executable>`, `completions/<executable>.bash`, `completions/_<executable>`, `completions/<executable>.fish` `LICENSE` and `THIRD-PARTY-LICENSES` at its top level, with no enclosing directory. It is published as an asset of the GitHub release tagged `<tool>-v<version>` in `shinzui/homebrew-tap`. The cask `Casks/<token>.rb` refers to exactly that URL.
 
 External dependencies whose behavior matters: Nix with flakes; the nixpkgs revision pinned by each tool, for `pkgsStatic` and `haskell.lib.compose.overrideCabal`; Homebrew 7.0 or later, for `postflight_steps` and tap trust; the GitHub CLI for releases; and, in Milestone 6, Apple's `codesign` and `notarytool`.
 
 
 ## Revision Notes
 
-- 2026-12-30: Made `mori-lite` the first tool and `hanmoto` the second, at the owner's request, which renumbered signing to Milestone 6. Refreshed the hanmoto facts (now public and released). Corrected steps that failed when tried: cask stanza order, the fixed port, running `brew style` in the installed Homebrew, and the tagging order of a release. Recorded the owner's decision to link GMP statically into `mori-lite`, and the open questions about license notices and hanmoto's GMP.
+- 2026-12-30: Made `mori-lite` the first tool and `hanmoto` the second, at the owner's request, which renumbered signing to Milestone 6. Refreshed the hanmoto facts (now public and released). Corrected steps that failed when tried: cask stanza order, the fixed port, running `brew style` in the installed Homebrew, and the tagging order of a release. Recorded the owner's decision to link GMP statically into `mori-lite` and to ship third-party licenses, and the open question about hanmoto's GMP.
