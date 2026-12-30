@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Run a private Homebrew that shares nothing with the one installed on this Mac.
+set -euo pipefail
+version=7.0.24
+root=${XDG_CACHE_HOME:-$HOME/.cache}/homebrew-tap-rehearsal
+clone=$root/brew-$version
+if [ ! -x "$clone/bin/brew" ]; then
+  git clone --quiet --depth 1 --branch "$version" https://github.com/Homebrew/brew "$clone"
+fi
+mkdir -p "$root"/{config,cache,logs,tmp}
+export XDG_CONFIG_HOME=$root/config HOMEBREW_CACHE=$root/cache
+export HOMEBREW_LOGS=$root/logs HOMEBREW_TEMP=$root/tmp
+export HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1
+exec "$clone/bin/brew" "$@"

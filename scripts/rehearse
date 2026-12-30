@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Install, run, audit and uninstall a tool's cask from a local copy of its
+# release archive, using the private Homebrew in scripts/rehearsal-brew.
+# Usage: scripts/rehearse <tool>
+set -euo pipefail
+
+tool=${1:?usage: scripts/rehearse <tool>}
+cd "$(dirname "$0")/.."
+brew=scripts/rehearsal-brew
+tap=shinzui/rehearsal
+cask=Casks/$tool.rb
+work=$(mktemp -d)
+server=
+
+cleanup() {
+  status=$?
+  trap - EXIT
+  if [ -n "$server" ]; then kill "$server" 2>/dev/null || true; fi
+  reset_tap
+  rm -rf "$work"
+  exit "$status"
+}
+reset_tap() {
+  "$brew" uninstall --cask --force "$tap/$tool" >/dev/null 2>&1 || true
+  "$brew" untap --force "$tap" >/dev/null 2>&1 || true
+}
+fail() {
+  echo "rehearsal failed: $*" >&2
+  exit 1
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+[ -f "$cask" ] || fail "$cask does not exist"
+reset_tap
+
+nix build ".#$tool-tarball" --out-link "$work/tarball"
+archive=$(basename "$work"/tarball/*.tar.gz)
+version=$(sed -n 's/^  version "\(.*\)"$/\1/p' "$cask")
+[ "$archive" = "$tool-$version-darwin-arm64.tar.gz" ] \
+  || fail "the cask is for version $version but the build produced $archive"
+executable=$(tar -tzf "$work/tarball/$archive" | sed -n 's|^\./bin/\(..*\)$|\1|p')
+
+# Port 0 lets the system pick a free port; the server prints the one it got.
+python3 - "$work/tarball" >"$work/port" 2>"$work/server.log" <<'PY' &
+import functools, http.server, sys
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+print(server.server_port, flush=True)
+server.serve_forever()
+PY
+server=$!
+for _ in $(seq 50); do
+  if [ -s "$work/port" ]; then break; fi
+  sleep 0.1
+done
+[ -s "$work/port" ] || fail "the local download server did not start: $(cat "$work/server.log")"
+
+"$brew" tap-new --no-git "$tap" >"$work/tap.log" 2>&1 || fail "tap-new: $(cat "$work/tap.log")"
+prefix=$("$brew" --prefix)
+casks=$("$brew" --repository "$tap")/Casks
+mkdir -p "$casks"
+# Replace only the address: the audit needs the file name to keep its #{version}.
+sed "s|^  url \".*/|  url \"http://127.0.0.1:$(cat "$work/port")/|" "$cask" >"$casks/$tool.rb"
+grep -q '^  url "http://127.0.0.1:' "$casks/$tool.rb" || fail "could not replace the url line in $cask"
+
+"$brew" install --cask "$tap/$tool"
+
+"$prefix/bin/$executable" --version
+if xattr -p com.apple.quarantine "$prefix/Caskroom/$tool/$version/bin/$executable" >/dev/null 2>&1; then
+  fail "the installed executable is still quarantined"
+fi
+echo "quarantine attribute: absent"
+[ -s "$prefix/etc/bash_completion.d/$executable" ] || fail "bash completion is missing"
+[ -s "$prefix/share/zsh/site-functions/_$executable" ] || fail "zsh completion is missing"
+[ -s "$prefix/share/fish/vendor_completions.d/$executable.fish" ] || fail "fish completion is missing"
+echo "completions linked: bash zsh fish"
+# Installing by the full name trusted the cask; an untrusted one cannot be audited.
+"$brew" audit --cask --strict "$tap/$tool" || fail "brew audit reported findings"
+echo "audit: no findings"
+
+"$brew" uninstall --cask "$tap/$tool"
+if [ -e "$prefix/bin/$executable" ] || [ -L "$prefix/bin/$executable" ]; then
+  fail "$executable is still linked after uninstall"
+fi
+echo "rehearsal passed"
