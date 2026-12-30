@@ -15,6 +15,11 @@ provenance:
       at: 2026-12-30T19:40:58Z
       mode: "update"
       note: "mori-lite first, hanmoto second; facts re-verified, failing steps corrected, GMP license question raised"
+    - model: "claude-opus-5-6"
+      harness: "claude-code"
+      at: 2026-12-30T19:48:40Z
+      mode: "implement"
+      note: "Milestones 1 to 3 implemented and accepted for mori-lite"
 ---
 
 # Distribute self-contained CLI binaries through a Homebrew tap
@@ -47,14 +52,14 @@ The scope is macOS on Apple Silicon. Linux is out of scope. Code signing is stag
 
 ## Progress
 
-- [ ] Milestone 1: `nix build .#mori-lite` in this repository produces a `mori-lite` executable whose `otool -L` output lists only paths under `/usr/lib/` and `/System/Library/`, and which prints its version.
-- [ ] Milestone 2: `nix build .#mori-lite-tarball` produces a reproducible `mori-lite-<version>-darwin-arm64.tar.gz` holding the executable, three shell-completion scripts and the license, and the unpacked executable runs with all access to `/nix` denied.
-- [ ] Milestone 3: `Casks/mori-lite.rb` installs, runs and uninstalls through an isolated Homebrew (`just rehearse mori-lite`), and `brew style` and `brew audit` report nothing.
+- [x] Milestone 1 (2026-12-30): `nix build .#mori-lite` in this repository produces a `mori-lite` executable whose `otool -L` output lists only paths under `/usr/lib/` and `/System/Library/`, and which prints its version. Evidence: `otool -L` lists five system libraries, `--version` prints `mori-lite 9.0.0.0`, and `nix flake check` passes. With `s.zlib` removed in a scratch copy the build fails and names the store's `libz.dylib`.
+- [x] Milestone 2 (2026-12-30): `nix build .#mori-lite-tarball` produces a reproducible `mori-lite-<version>-darwin-arm64.tar.gz` holding the executable, three shell-completion scripts and the license, and the unpacked executable runs with all access to `/nix` denied. Evidence: the archive has the eight expected entries, `--rebuild` succeeds, and `codesign --verify` and the run without `/nix` pass. Its SHA-256 is `f9925ded156120023b97a0cf2589cc55ff30f1f65a303d7b5deb0b23ff7ea05c`.
+- [x] Milestone 3 (2026-12-30): `Casks/mori-lite.rb` installs, runs and uninstalls through an isolated Homebrew (`just rehearse mori-lite`), and `brew style` and `brew audit` report nothing. Evidence: `just rehearse mori-lite` ends with `rehearsal passed`, and `just check` passes. The installed Homebrew's taps and developer mode were unchanged. A rehearsal with a deliberately wrong checksum fails and leaves no tap, cask or server behind.
 - [ ] Milestone 4 (needs the owner's go-ahead): the GitHub repository is renamed `homebrew-tap` and public, release `mori-lite-v<version>` carries the tarball, and `brew install --cask shinzui/tap/mori-lite` works from GitHub.
 - [ ] Milestone 5 (publishing needs the owner's go-ahead): `hanmoto` is distributed the same way, and `brew install --cask shinzui/tap/hanmoto` works from GitHub.
 - [ ] Milestone 6 (blocked until the owner enrolls in the Apple Developer Program): releases are signed with a Developer ID and notarized, and the casks no longer remove the quarantine attribute.
 
-Nothing is checked in yet. On 2026-12-30 the code in this plan for Milestones 1 to 3 was run in a scratch directory for both tools; see What was verified while writing this plan.
+Milestones 1 to 3 are committed locally and not pushed. Milestone 4 is next and waits for the owner's go-ahead. Its remaining work is `scripts/release` with a `release` recipe in the `justfile`, `README.md`, and the publication itself.
 
 Open questions for the owner; both are explained in The GMP license question:
 
@@ -132,7 +137,7 @@ Open questions for the owner; both are explained in The GMP license question:
 
 ### This repository today
 
-The repository holds only scaffolding: `.seihou/` (state of the owner's template manager, do not edit by hand), `agents/skills/` (the plan tooling this document was created with), `.gitignore`, and this plan under `docs/plans/`. There is no `flake.nix`, no `Casks/` directory and no release. Its GitHub name is `shinzui/shinzui-homebrew-tap` and it is private. `docs/adr/` does not exist, so there are no local Architecture Decision Records to consult.
+Before this plan's first milestone, the repository held only scaffolding: `.seihou/` (state of the owner's template manager, do not edit by hand), `agents/skills/` (the plan tooling this document was created with), `.gitignore`, and this plan under `docs/plans/`. There is no release yet. Its GitHub name is `shinzui/shinzui-homebrew-tap` and it is private. `docs/adr/` does not exist, so there are no local Architecture Decision Records to consult.
 
 Files in other repositories are named below by the owning project's canonical Mori URI (Mori is the owner's project registry) plus a project-relative path, because artifact-level URIs for individual files are pending. To find a local checkout, run `mori path mori://shinzui/mori` or `mori path mori://shinzui/hanmoto`.
 
@@ -178,7 +183,7 @@ The reasoning behind the guard is recorded in that project's `docs/adr/7-compose
 
 ### What was verified while writing this plan
 
-On 2026-12-30 the code shown in this plan for Milestones 1 to 3 was run in a scratch directory. `mori-lite` was built from tag `v9.0.0.0`, and `hanmoto` from commit `bbff67b` plus the export described in Milestone 5. hanmoto was read from a local checkout through `--override-input`; mori-lite was built both that way and from GitHub, with the same archive checksum, `f9925ded156120023b97a0cf2589cc55ff30f1f65a303d7b5deb0b23ff7ea05c`. An implementation that keeps the code and the input tag as shown should reproduce it. Nothing from those runs is checked in. The results for both tools:
+On 2026-12-30 the code shown in this plan for Milestones 1 to 3 was run in a scratch directory. `mori-lite` was built from tag `v9.0.0.0`, and `hanmoto` from commit `bbff67b` plus the export described in Milestone 5. hanmoto was read from a local checkout through `--override-input`; mori-lite was built both that way and from GitHub, with the same archive checksum, `f9925ded156120023b97a0cf2589cc55ff30f1f65a303d7b5deb0b23ff7ea05c`. An implementation that keeps the code and the input tag as shown should reproduce it. The results for both tools:
 
 The executable loads only system libraries. For `mori-lite`, `otool -L` lists `libSystem`, `libobjc`, `CoreFoundation`, `LocalAuthentication` and `Security`. `codesign --verify` accepts the file.
 
@@ -388,7 +393,7 @@ rec {
 
 The `--mode` option matters: files in the Nix store are read-only, and the cask later needs to change an attribute on the unpacked executable. The version comes from the Haskell package's `version` attribute, which is the version in the tool's `.cabal` file.
 
-Also add a `justfile` with the recipes `build`, `tarball`, `rehearse` and `release`, each taking a tool name, and a `check` recipe that runs `nix flake check`, `shellcheck` on the scripts and, once casks exist, `scripts/rehearsal-brew style Casks` (Milestone 3). Add `result`, `result-*`, `dist/` and `release.env` to `.gitignore`.
+Also add a `justfile` with the recipes `build`, `tarball` and `rehearse`, each taking a tool name (Milestone 4 adds `release`), and a `check` recipe that runs `nix flake check`, `shellcheck` on the scripts and, once casks exist, `scripts/rehearsal-brew style Casks` (Milestone 3). Add `result`, `result-*`, `dist/` and `release.env` to `.gitignore`.
 
 ### Milestone 3: the cask and an isolated rehearsal
 
@@ -446,7 +451,7 @@ export HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1
 exec "$clone/bin/brew" "$@"
 ```
 
-Write `scripts/rehearse`, a Bash script taking a tool name, which uses only `scripts/rehearsal-brew` as its `brew`. It builds the tarball and serves its directory with Python's `http.server` on `127.0.0.1`, binding to port 0 so that the system picks a free port, and reads the chosen port from the server's output. It records the server's process ID and stops exactly that process on exit. It creates a throwaway tap with `tap-new --no-git shinzui/rehearsal`, copies the real cask into it with only the `url` line replaced by the local address, and installs it with `install --cask shinzui/rehearsal/<token>`. It then runs the assertions listed under Validation and Acceptance, runs `audit --cask --strict shinzui/rehearsal/<token>` (after the install, which is what makes the cask trusted), uninstalls the cask and removes the throwaway tap. It must clean up on failure as well as success. Homebrew accepts a plain-HTTP download from the local address.
+Write `scripts/rehearse`, a Bash script taking a tool name, which uses only `scripts/rehearsal-brew` as its `brew`. It builds the tarball and serves its directory with Python's `http.server` on `127.0.0.1`, binding to port 0 so that the system picks a free port, and reads the chosen port from the server's output. It records the server's process ID and stops exactly that process on exit. It creates a throwaway tap with `tap-new --no-git shinzui/rehearsal`, copies the real cask into it with only the address in the `url` line replaced by the local one (the file name must keep its `#{version}`, or the audit reports the URL as unversioned), and installs it with `install --cask shinzui/rehearsal/<token>`. It then runs the assertions listed under Validation and Acceptance, runs `audit --cask --strict shinzui/rehearsal/<token>` (after the install, which is what makes the cask trusted), uninstalls the cask and removes the throwaway tap. It must clean up on failure as well as success. Homebrew accepts a plain-HTTP download from the local address.
 
 The rehearsal is the early integration check for this plan: it exercises the whole path from Nix build to Homebrew install, including the quarantine handling, before the repository is public.
 
@@ -458,7 +463,7 @@ Before anything is made public, review what will be exposed: the whole Git histo
 
 Then rename the GitHub repository to `homebrew-tap`, point the local `origin` remote at the new URL, and change `git.repoName` in `.seihou/config.dhall` to `homebrew-tap` so the template manager's record matches. Make the repository public.
 
-Write `scripts/release`, which takes a tool name and refuses to run if the working tree is dirty or if the tag `<token>-v<version>` already exists locally or on GitHub. It builds the tarball and checks that the cask's `version` and `sha256` match it, rewriting those two lines and stopping for a commit if they do not. It then creates the tag on the current commit, pushes only that tag, and creates the GitHub release with `gh release create --verify-tag` and the tarball attached. Finally it downloads the published asset and compares its checksum with the cask's. Push the branch only after that, then install from GitHub as a user would.
+Write `scripts/release` and a `release` recipe in the `justfile` that runs it. The script takes a tool name and refuses to run if the working tree is dirty or if the tag `<token>-v<version>` already exists locally or on GitHub. It builds the tarball and checks that the cask's `version` and `sha256` match it, rewriting those two lines and stopping for a commit if they do not. It then creates the tag on the current commit, pushes only that tag, and creates the GitHub release with `gh release create --verify-tag` and the tarball attached. Finally it downloads the published asset and compares its checksum with the cask's. Push the branch only after that, then install from GitHub as a user would.
 
 Write `README.md` covering how to install a tool, how a release is made, and how to add another tool: make sure its flake exports an overridable package, add a flake input at a release tag and a `nix/tools.nix` entry, add a cask, rehearse, release.
 
